@@ -174,6 +174,12 @@ void relic_tiles(const EditorView &rt, EditorState &state, const Appearance &app
         const auto &tile = tiles[i];
         const auto *info = tile.info;
         const bool locked = relic && relic_lock_reason(info);
+        const auto validation = relic && !locked
+                                    ? std::optional{rt.validate(relic->item_id, *tile.effects)}
+                                    : std::nullopt;
+        const auto *impossible = validation ? std::get_if<Impossible>(&*validation) : nullptr;
+        const auto *obtainable = validation ? std::get_if<Obtainable>(&*validation) : nullptr;
+        const bool unsorted = obtainable && obtainable->effects != *tile.effects;
         const auto slot_label = "Slot " + std::to_string(i + 1);
         const auto image_pos =
             ImVec2(position.x + appearance.space(2), position.y + appearance.space(2));
@@ -182,10 +188,13 @@ void relic_tiles(const EditorView &rt, EditorState &state, const Appearance &app
                                   : std::string("Empty slot");
         const auto changes =
             rt.editing_supported() && rt.drafts[i] ? changed_effect_count(*rt.drafts[i]) : 0;
-        const auto tag = locked ? std::string("Read only")
+        const auto tag = locked       ? std::string("Read only")
+                         : impossible ? std::string("Invalid")
                          : changes
                              ? std::to_string(changes) + (changes == 1 ? " change" : " changes")
-                             : std::string{};
+                         : unsorted ? std::string("Unsorted")
+                                    : std::string{};
+        const auto tag_color = locked ? muted : impossible ? removed : amber;
         const float tag_width =
             tag.empty() ? 0 : appearance.badge_size(tag.c_str()).x + appearance.space(2);
         const auto displayed_name =
@@ -208,12 +217,17 @@ void relic_tiles(const EditorView &rt, EditorState &state, const Appearance &app
         if (!tag.empty()) {
             const bool tag_hovered = appearance.trailing_badge(
                 tag.c_str(), {position.x, header_top, tile_width, slot_ink.y - slot_ink.x},
-                locked ? muted : amber, 2);
+                tag_color, 2);
             if (tag_hovered) {
-                if (changes)
-                    change_tooltip(rt, appearance, *rt.drafts[i]);
-                else if (locked)
+                if (locked)
                     effect_tooltip(appearance, relic_lock_reason(info));
+                else if (impossible)
+                    effect_tooltip(appearance, impossible->reason);
+                else if (changes)
+                    change_tooltip(rt, appearance, *rt.drafts[i]);
+                else if (unsorted)
+                    effect_tooltip(appearance,
+                                   "Effects are legal, but stored out of canonical order.");
             }
         }
         draw->AddText(nullptr, 0, {header_clip.x, std::round(header_top - slot_ink.x)},
@@ -605,10 +619,41 @@ void draft_footer(const EditorView &rt, std::optional<EditorAction> &action, Edi
                                                                   : NoticeAction::None;
         warning.slot = review.blocked->slot;
         message = &warning;
+    } else if (state.status.text.empty() && equipped && state.selected < equipped->slots.size() &&
+               equipped->slots[state.selected] && rt.drafts[state.selected]) {
+        const auto &relic = *equipped->slots[state.selected];
+        const auto &draft = *rt.drafts[state.selected];
+        const bool locked = relic_lock_reason(rt.items().find(relic.item_id)) != nullptr;
+        if (!locked && draft.original == relic && changed_effect_count(draft) == 0) {
+            const auto validation = rt.validate(relic.item_id, draft.effects);
+            if (const auto *impossible = std::get_if<Impossible>(&validation)) {
+                warning = ui::feedback("Invalid combination",
+                                       "Slot " + std::to_string(state.selected + 1) + ": " +
+                                           impossible->reason,
+                                       NoticeKind::Error);
+                warning.dismissible = false;
+                message = &warning;
+            } else if (const auto *obtainable = std::get_if<Obtainable>(&validation);
+                       obtainable && obtainable->effects != draft.effects) {
+                warning = ui::feedback("Unsorted effects",
+                                       "Slot " + std::to_string(state.selected + 1) +
+                                           ": Effects are stored out of canonical order.",
+                                       NoticeKind::Warning);
+                warning.dismissible = false;
+                if (rt.editing_supported()) {
+                    warning.action = NoticeAction::SortSlot;
+                    warning.slot = state.selected;
+                }
+                message = &warning;
+            }
+        }
     }
     const auto selected_action =
         notification(*message, appearance, {footer_position.x, footer_position.y, footer_width, 0});
-    if (selected_action != NoticeAction::None) {
+    if (selected_action == NoticeAction::SortSlot) {
+        action = SortSlot{message->slot};
+        state.status = {};
+    } else if (selected_action != NoticeAction::None) {
         state.selected = message->slot;
         state.selected_effect = {};
         state.effect_filter.Clear();

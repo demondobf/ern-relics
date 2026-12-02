@@ -162,6 +162,28 @@ EditorOutcome EditorApplication::handle(const ReloadSlot &action) {
     runtime_.editor().reload(action.slot, *equipped());
     return {};
 }
+EditorOutcome EditorApplication::handle(const SortSlot &action) {
+    if (action.slot >= relic_slot_count || !runtime_.editor().drafts()[action.slot])
+        return EditRejected{EditRejectReason::Unreadable, {}};
+    if (!runtime_.editing_supported())
+        return EditRejected{EditRejectReason::RulesUnavailable, runtime_.editing_lock_reason()};
+    const auto &draft = *runtime_.editor().drafts()[action.slot];
+    if (!equipped() || !equipped()->slots[action.slot] ||
+        *equipped()->slots[action.slot] != draft.original)
+        return EditRejected{EditRejectReason::Stale, {}};
+    if (const auto *reason = relic_lock_reason(runtime_.items().find(draft.original.item_id)))
+        return EditRejected{EditRejectReason::Locked, reason};
+    const auto validation = runtime_.validator().validate(draft.original.item_id, draft.effects,
+                                                          runtime_.rule_context());
+    if (const auto *valid = std::get_if<Obtainable>(&validation)) {
+        runtime_.editor().set_effects(action.slot, valid->effects);
+        return {};
+    }
+    return EditRejected{std::holds_alternative<UnknownRules>(validation)
+                            ? EditRejectReason::RulesUnavailable
+                            : EditRejectReason::Invalid,
+                        validation_reason(validation)};
+}
 EditorOutcome EditorApplication::handle(const DiscardDrafts &) {
     runtime_.editor().discard();
     if (const auto *current = equipped())

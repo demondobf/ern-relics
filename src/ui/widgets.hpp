@@ -24,7 +24,7 @@ inline const ImVec4 ivory = rgb(225, 225, 218), muted = rgb(161, 171, 189),
                     removed = rgb(226, 157, 152), added = rgb(163, 216, 186);
 
 enum class NoticeKind { Info, Success, Warning, Error };
-enum class NoticeAction { None, ReviewSlot, ReloadSlot };
+enum class NoticeAction { None, ReviewSlot, ReloadSlot, SortSlot };
 inline const ImVec4 colors[]{rgb(185, 83, 75), rgb(103, 150, 207), rgb(211, 180, 102),
                              rgb(91, 173, 145)};
 

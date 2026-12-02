@@ -21,6 +21,10 @@ struct ReloadSlot {
     static constexpr auto freshness = ActionFreshness::Drafts;
     std::size_t slot;
 };
+struct SortSlot {
+    static constexpr auto freshness = ActionFreshness::Drafts;
+    std::size_t slot;
+};
 struct DiscardDrafts {
     static constexpr auto freshness = ActionFreshness::Drafts;
 };
@@ -53,8 +57,8 @@ struct LoadPreset {
     Preset preset;
 };
 using EditorAction =
-    std::variant<RefreshInspection, SetEffect, ReloadSlot, DiscardDrafts, ApplyDrafts, UndoEdit,
-                 ReloadPresets, SavePreset, ImportPreset, DeletePreset, LoadPreset>;
+    std::variant<RefreshInspection, SetEffect, ReloadSlot, SortSlot, DiscardDrafts, ApplyDrafts,
+                 UndoEdit, ReloadPresets, SavePreset, ImportPreset, DeletePreset, LoadPreset>;
 
 struct AppliedDrafts {
     DraftApplyResult result;

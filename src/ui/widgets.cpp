@@ -394,9 +394,11 @@ NoticeAction notification(Notice &message, const Appearance &appearance, UiRect 
                              std::round((height - button_height) / 2)});
     if (action_width) {
         const auto label =
-            std::string(message.action == NoticeAction::ReloadSlot ? "Reload slot "
-                                                                   : "Review slot ") +
-            std::to_string(message.slot + 1);
+            message.action == NoticeAction::SortSlot
+                ? std::string("Sort effects")
+                : std::string(message.action == NoticeAction::ReloadSlot ? "Reload slot "
+                                                                         : "Review slot ") +
+                      std::to_string(message.slot + 1);
         if (button(label.c_str(), {action_width, button_height}))
             result = message.action;
         if (dismiss_width)

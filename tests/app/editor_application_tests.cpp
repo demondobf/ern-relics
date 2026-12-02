@@ -532,6 +532,40 @@ void boundary_failures() {
     }
 }
 
+void sort_unsorted_slot() {
+    Fixture fixture;
+    const ern::Effects unsorted{
+        {7001802, UINT32_MAX}, {7000602, UINT32_MAX}, {7000401, UINT32_MAX}};
+    const ern::Effects sorted{{7000401, UINT32_MAX}, {7000602, UINT32_MAX}, {7001802, UINT32_MAX}};
+    fixture.put(test::Fixture::base + 0x3000 + ern::game_layout::item_effects,
+                std::array<std::uint32_t, 3>{7001802, 7000602, 7000401});
+    ern::EditorApplication app;
+    app.initialize(fixture.environment());
+    app.start();
+    const auto initial = idle(app);
+    test::require(initial->drafts[0]->effects == unsorted && initial->review.relic_count == 0,
+                  "The unsorted fixture relic was not loaded as clean");
+    const auto staged = request(app, ern::SortSlot{0});
+    test::require(std::holds_alternative<std::monostate>(outcome(staged)) &&
+                      staged->drafts[0]->effects == sorted && staged->review.relic_count == 1 &&
+                      !staged->review.blocked,
+                  "SortSlot did not stage the canonical effect order");
+    const auto applied = request(app, ern::ApplyDrafts{});
+    require_applied(applied);
+    test::require(std::get<ern::EquippedRelics>(applied->inspection).slots[0]->effects == sorted &&
+                      applied->drafts[0]->effects == sorted,
+                  "Applying a sorted slot did not write the canonical effect order");
+    const auto invalid_draft =
+        request(app, ern::SetEffect{0, {1, ern::EffectField::Effect}, 7000401});
+    test::require(invalid_draft->review.blocked.has_value(),
+                  "Duplicate effects did not block review");
+    const auto rejected = request(app, ern::SortSlot{0});
+    test::require(std::holds_alternative<ern::EditRejected>(outcome(rejected)) &&
+                      std::get<ern::EditRejected>(outcome(rejected)).reason ==
+                          ern::EditRejectReason::Invalid,
+                  "SortSlot accepted an invalid combination");
+}
+
 void stopped_after_startup() {
     Fixture fixture;
     auto environment = fixture.environment();
@@ -634,6 +668,7 @@ int main() {
             blocked_io_and_fresh_checks();
             display_assets_follow_accepted_rules();
             boundary_failures();
+            sort_unsorted_slot();
             stopped_after_startup();
             import_preset_workflows();
         });

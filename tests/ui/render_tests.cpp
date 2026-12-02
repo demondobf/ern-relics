@@ -1656,6 +1656,89 @@ void tag_text_separation(float height, bool deep) {
                 require(!tag.Contains(v.pos), "An effect or curse label extends behind its tag");
 }
 
+void invalid_and_unsorted_markers(float height) {
+    auto view = fixture(false, false);
+    auto equipped = std::get<ern::EquippedRelics>(view.inspection);
+    // Slot 0: conflicting effects (same exclusion group).
+    equipped.slots[0]->effects.rows[1].effect = 7000402;
+    view.drafts[0] = ern::Draft{*equipped.slots[0], equipped.slots[0]->effects};
+    // Slot 1: valid effects stored out of canonical order.
+    auto unsorted_relic = *equipped.slots[0];
+    unsorted_relic.handle = 2;
+    unsorted_relic.effects = {{7001801, UINT32_MAX}, {7000601, UINT32_MAX}, {7000400, UINT32_MAX}};
+    equipped.slots[1] = unsorted_relic;
+    view.drafts[1] = ern::Draft{unsorted_relic, unsorted_relic.effects};
+    view.inspection = equipped;
+    view.review = ern::review_drafts(view.drafts, &equipped, view.validator(), view.context);
+    Frame frame(height, view);
+    ern::ui::EditorState state;
+    const auto capture = [&]() {
+        frame.begin();
+        ImGui::LogToBuffer();
+        std::optional<ern::EditorAction> action;
+        ern::ui::draw_editor(view, action, state, frame.appearance,
+                             &std::get<ern::EquippedRelics>(view.inspection),
+                             ern::editor_bounds(ImGui::GetIO().DisplaySize.x, height));
+        const std::string text = ImGui::GetCurrentContext()->LogBuffer.c_str();
+        ImGui::LogFinish();
+        Frame::end();
+        return text;
+    };
+    const auto invalid_text = capture();
+    const float invalid_browser_y = child("/effect-browser_").Pos.y;
+    require(invalid_text.find("Invalid") != std::string::npos &&
+                invalid_text.find("Unsorted") != std::string::npos &&
+                invalid_text.find("Slot 1: ") != std::string::npos &&
+                invalid_text.find("exclusion group") != std::string::npos,
+            "Invalid or unsorted markers were omitted for unedited equipped relics");
+    const auto &carousel = child("/relics_");
+    const auto removed_col = ImGui::ColorConvertFloat4ToU32(ern::ui::removed);
+    bool hovered_invalid = false;
+    for (const auto &v : carousel.DrawList->VtxBuffer)
+        if (v.col == removed_col && v.pos.y < carousel.Pos.y + frame.appearance.px(50)) {
+            ImGui::GetIO().AddMousePosEvent(v.pos.x + 2, v.pos.y + 2);
+            hovered_invalid = true;
+            break;
+        }
+    require(hovered_invalid, "The invalid tile badge was not rendered in the error color");
+    capture();
+    const auto tooltip_text = capture();
+    require(tooltip_text.find("exclusion group") != std::string::npos,
+            "Hovering the invalid badge did not explain why the relic is invalid");
+    ImGui::GetIO().AddMousePosEvent(0, 0);
+    state.selected = 1;
+    const auto unsorted_text = capture();
+    require(std::abs(child("/effect-browser_").Pos.y - invalid_browser_y) <= 1.f &&
+                unsorted_text.find("Effects are stored out of canonical order.") !=
+                    std::string::npos &&
+                unsorted_text.find("Sort effects") != std::string::npos,
+            "Selecting an unsorted relic moved the browser or omitted its Sort effects banner");
+    // Outside Roundtable Hold, sorting is read-only and must not offer the Sort effects button.
+    view.location = ern::EditLocation::OutsideRoundtable;
+    const auto locked_unsorted_text = capture();
+    require(locked_unsorted_text.find("Effects are stored out of canonical order.") !=
+                    std::string::npos &&
+                locked_unsorted_text.find("Sort effects") == std::string::npos,
+            "Locked editing still offered the Sort effects action button");
+    view.location = ern::EditLocation::RoundtableHold;
+    // Transient status feedback is not hidden by the unedited invalid banner.
+    state.selected = 0;
+    state.status = ern::ui::feedback("Preset", "Transient notice", ern::ui::NoticeKind::Info);
+    const auto status_text = capture();
+    require(status_text.find("Transient notice") != std::string::npos,
+            "Unedited invalid banner masked transient status feedback");
+    state.status = {};
+    // Fixing slot 0 clears its Invalid marker and enables Apply.
+    state.selected = 0;
+    view.drafts[0]->effects.rows[1].effect = 7000601;
+    view.review = ern::review_drafts(view.drafts, &equipped, view.validator(), view.context);
+    const auto fixed_text = capture();
+    require(std::abs(child("/effect-browser_").Pos.y - invalid_browser_y) <= 1.f &&
+                fixed_text.find("Invalid") == std::string::npos &&
+                fixed_text.find("1 change") != std::string::npos && !view.review.blocked,
+            "Fixing an invalid relic moved the browser or retained its Invalid marker");
+}
+
 void change_alignment(float height) {
     auto view = fixture(false, false);
     view.drafts[0]->effects.rows[0].effect = 7000402;
@@ -1732,6 +1815,7 @@ int main() {
                 normal_deep_header(height);
                 centered_empty_state(height);
                 badge_alignment(height);
+                invalid_and_unsorted_markers(height);
                 change_alignment(height);
                 tag_text_separation(height, false);
                 tag_text_separation(height, true);

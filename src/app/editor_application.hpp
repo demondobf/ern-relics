@@ -34,6 +34,7 @@ class EditorApplication {
     EditorOutcome handle(const RefreshInspection &);
     EditorOutcome handle(const SetEffect &);
     EditorOutcome handle(const ReloadSlot &);
+    EditorOutcome handle(const SortSlot &);
     EditorOutcome handle(const DiscardDrafts &);
     EditorOutcome handle(const ApplyDrafts &);
     EditorOutcome handle(const UndoEdit &);

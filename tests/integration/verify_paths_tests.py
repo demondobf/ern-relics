@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from tools.build.verify import verify
+from tools.release.manifest import CONFIG_FILE
 
 
 class VerifyPathsTests(unittest.TestCase):
@@ -30,7 +31,9 @@ class VerifyPathsTests(unittest.TestCase):
             (self.build / filename).write_text('build ' + filename)
         (self.root / 'config/ern-relics.ini').write_text('default ini')
         (self.package / 'ern-relics.dll').write_text('exact packaged DLL')
-        (self.package / 'ern-relics.ini').write_text('exact packaged ini')
+        package_ini = self.package / CONFIG_FILE
+        package_ini.parent.mkdir(parents=True, exist_ok=True)
+        package_ini.write_text('exact packaged ini')
         (self.package / 'ern-relics.pdb').write_text('exact packaged symbols')
         self.host_directory = None
         self.environment = None
@@ -46,7 +49,7 @@ class VerifyPathsTests(unittest.TestCase):
                 'exact packaged DLL' if packaged else 'build ern-relics.dll',
             )
             self.assertEqual(
-                (directory / 'ern-relics.ini').read_text(),
+                (directory / CONFIG_FILE).read_text(),
                 'exact packaged ini' if packaged else 'default ini',
             )
             self.assertEqual(
@@ -101,8 +104,8 @@ class VerifyPathsTests(unittest.TestCase):
     def test_reject_mixed_or_missing_inputs_host_failure_and_timeout(self):
         with self.assertRaisesRegex(ValueError, 'synthetic data only'):
             verify(self.build, self.package, self.game, root=self.root)
-        (self.package / 'ern-relics.ini').unlink()
-        with self.assertRaisesRegex(ValueError, 'missing ern-relics.ini'):
+        (self.package / CONFIG_FILE).unlink()
+        with self.assertRaisesRegex(ValueError, f'missing {CONFIG_FILE}'):
             verify(self.build, self.package, root=self.root)
         with patch('tools.build.verify.run', return_value=subprocess.CompletedProcess([], 7)):
             with self.assertRaisesRegex(RuntimeError, 'exit 7'):

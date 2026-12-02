@@ -28,7 +28,10 @@ class OutputTests(unittest.TestCase):
     def test_default_dev_and_validation_before_replacement(self):
         name = 'ern-relics-1.0.0-dev'
         output = write_build_output(self.root, self.runtime, name)
-        self.assertEqual({path.name for path in output.iterdir()}, PACKAGE_FILES)
+        self.assertEqual(
+            {path.relative_to(output).as_posix() for path in output.rglob('*') if path.is_file()},
+            PACKAGE_FILES,
+        )
         (output / 'journal.bin').write_bytes(b'keep until validation succeeds')
         (self.runtime / 'ern-relics.dll').write_bytes(b'new DLL')
 

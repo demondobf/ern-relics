@@ -35,7 +35,9 @@ class ReleaseSourceTests(unittest.TestCase):
         self.package = self.source / 'dist/ern-relics-1.0.1-dev'
         self.package.mkdir(parents=True)
         for name in PACKAGE_FILES:
-            (self.package / name).write_bytes(name.encode())
+            path = self.package / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(name.encode())
         self.archive = self.artifacts / 'ern-relics-1.0.1.zip'
         with ZipFile(self.archive, 'w') as zip_file:
             for name in PACKAGE_FILES:

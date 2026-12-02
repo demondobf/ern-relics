@@ -1,6 +1,7 @@
 #include "support/check.hpp"
 #include "support/synthetic_rules.hpp"
 #include "support/synthetic_assets.hpp"
+#include "data/rich_text.hpp"
 #include "data/system_fonts.hpp"
 #include "relics/preset_code.hpp"
 #include "ui/editor.hpp"
@@ -1713,14 +1714,14 @@ void invalid_and_unsorted_markers(float height) {
                     std::string::npos &&
                 unsorted_text.find("Sort effects") != std::string::npos,
             "Selecting an unsorted relic moved the browser or omitted its Sort effects banner");
-    // Outside Roundtable Hold, sorting is read-only and must not offer the Sort effects button.
-    view.location = ern::EditLocation::OutsideRoundtable;
+    // When editing is locked, the read-only notice is shown instead of the Sort effects button.
+    view.lock_reason = "Editing is only available at Roundtable Hold.";
     const auto locked_unsorted_text = capture();
-    require(locked_unsorted_text.find("Effects are stored out of canonical order.") !=
-                    std::string::npos &&
+    require(locked_unsorted_text.find("Unsorted") != std::string::npos &&
+                locked_unsorted_text.find("Roundtable Hold") != std::string::npos &&
                 locked_unsorted_text.find("Sort effects") == std::string::npos,
-            "Locked editing still offered the Sort effects action button");
-    view.location = ern::EditLocation::RoundtableHold;
+            "Locked editing omitted the read-only notice or still offered Sort effects");
+    view.lock_reason.clear();
     // Transient status feedback is not hidden by the unedited invalid banner.
     state.selected = 0;
     state.status = ern::ui::feedback("Preset", "Transient notice", ern::ui::NoticeKind::Info);
@@ -1737,6 +1738,73 @@ void invalid_and_unsorted_markers(float height) {
                 fixed_text.find("Invalid") == std::string::npos &&
                 fixed_text.find("1 change") != std::string::npos && !view.review.blocked,
             "Fixing an invalid relic moved the browser or retained its Invalid marker");
+}
+
+void rich_text_rendering(float height) {
+    auto view = fixture(false, false);
+    auto assets = view.assets();
+    const auto set_rich = [&](std::int32_t id, std::string_view raw) {
+        auto parsed = ern::parse_fmg_text(raw);
+        assets.effect_names[id] = std::move(parsed.plain);
+        if (!parsed.spans.empty())
+            assets.effect_spans[id] = std::move(parsed.spans);
+    };
+    set_rich(7000400, "<font color=\"#4CE070\">Physical Attack +2 (5%)</font>");
+    set_rich(7000402,
+             "Long wrapped effect <font color=\"#FF9933\">(stacks across tiers, +10% bonus "
+             "damage on charged heavy attacks)</font>");
+    view.resources = std::make_shared<const ern::GameAssets>(std::move(assets));
+    Frame frame(height, view);
+    ern::ui::EditorState state;
+    draw_editor(frame, view, state);
+    const auto has_color = [](const ImGuiWindow &window, ImVec4 color) {
+        const auto target = ImGui::ColorConvertFloat4ToU32(color);
+        for (const auto &v : window.DrawList->VtxBuffer)
+            if (v.col == target)
+                return true;
+        return false;
+    };
+    const ImVec4 mod_green = ern::ui::rgb(0x4C, 0xE0, 0x70);
+    const ImVec4 mod_orange = ern::ui::rgb(0xFF, 0x99, 0x33);
+    require(has_color(child("/relics_"), mod_green),
+            "Unedited relic tile did not render FMG rich-text color");
+    require(has_color(child("/editor-content_"), mod_green),
+            "Effect field did not render FMG rich-text color");
+    require(has_color(child("/effect-results_"), mod_green) &&
+                has_color(child("/effect-results_"), mod_orange),
+            "Effect browser did not render both single-line and wrapped FMG rich-text colors");
+    // Editing a row overrides its relic tile text with amber while preserving the browser colors.
+    view.drafts[0]->effects.rows[0].effect = 7000402;
+    draw_editor(frame, view, state);
+    require(!has_color(child("/relics_"), mod_orange) &&
+                has_color(child("/relics_"), ern::ui::amber),
+            "Edited relic tile let FMG orange override the pending-change amber highlight");
+    // Preset preview cards render rich-text spans without clipping.
+    ern::Preset preset;
+    preset.slots[0] = view.drafts[0]->original.effects;
+    view.presets = std::make_shared<const std::vector<ern::SavedPreset>>(
+        std::vector<ern::SavedPreset>{{"Styled preset", preset}});
+    ern::ui::PresetBrowser browser;
+    browser.selected = "Styled preset";
+    std::optional<ern::EditorAction> action;
+    for (int i = 0; i < 3; ++i) {
+        frame.begin();
+        ern::ui::draw_presets(view, action, browser, frame.appearance,
+                              &std::get<ern::EquippedRelics>(view.inspection),
+                              ern::editor_bounds(ImGui::GetIO().DisplaySize.x, height));
+        Frame::end();
+    }
+    require(has_color(child("/preset-slot_"), mod_green),
+            "Preset preview card did not render FMG rich-text color");
+    // Disabling fmg_colors keeps stripped plain text but suppresses inline FMG colors.
+    view.fmg_colors = false;
+    view.drafts[0]->effects = view.drafts[0]->original.effects;
+    draw_editor(frame, view, state);
+    require(!has_color(child("/relics_"), mod_green) &&
+                !has_color(child("/editor-content_"), mod_green) &&
+                !has_color(child("/effect-results_"), mod_green) &&
+                !has_color(child("/effect-results_"), mod_orange),
+            "Disabling fmg_colors still rendered inline FMG colors");
 }
 
 void change_alignment(float height) {
@@ -1816,6 +1884,7 @@ int main() {
                 centered_empty_state(height);
                 badge_alignment(height);
                 invalid_and_unsorted_markers(height);
+                rich_text_rendering(height);
                 change_alignment(height);
                 tag_text_separation(height, false);
                 tag_text_separation(height, true);

@@ -88,7 +88,9 @@ def write_build_output(root, runtime, name, validate=None, *, destination=None):
     with temporary_directory(dist, '.stage-') as stage:
         shutil.copy2(Path(runtime) / 'ern-relics.dll', stage / 'ern-relics.dll')
         for filename, source in PROJECT_FILES.items():
-            shutil.copy2(root / source, stage / filename)
+            target = stage / filename
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / source, target)
         if validate is not None:
             validate(stage)
         if destination is not None:

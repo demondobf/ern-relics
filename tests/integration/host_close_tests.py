@@ -12,6 +12,7 @@ from unittest.mock import patch
 from tools.build.output import temporary_directory
 from tools.build.verify import verify
 from tools.process import ROOT, hidden_process
+from tools.release.manifest import CONFIG_FILE
 
 
 def close_host(process_id):
@@ -89,7 +90,9 @@ def main():
         }
         with temporary_directory() as package:
             shutil.copy2(build / 'ern-relics.dll', package / 'ern-relics.dll')
-            shutil.copy2(ROOT / 'config/ern-relics.ini', package / 'ern-relics.ini')
+            config = package / CONFIG_FILE
+            config.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / 'config/ern-relics.ini', config)
             close_early = False
             try:
                 verify(build, package)

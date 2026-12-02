@@ -110,6 +110,8 @@ add_library(ern_game_data STATIC
     src/data/fingerprint.cpp
     src/data/regulation.cpp
     src/data/game_files.cpp
+    src/data/overlay_config.cpp
+    src/data/rich_text.cpp
     src/data/game_assets.cpp
     src/data/catalog_presentation.cpp
     src/data/preset_store.cpp

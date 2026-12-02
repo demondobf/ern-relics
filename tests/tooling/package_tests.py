@@ -23,7 +23,9 @@ class PackageTests(unittest.TestCase):
         self.source = self.root / 'source [package]'
         self.source.mkdir()
         for filename in PACKAGE_FILES:
-            (self.source / filename).write_bytes(filename.encode())
+            path = self.source / filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(filename.encode())
 
     def test_package_bytes_checksum_and_existing_output(self):
         # Stage on the output volume even when hosted-runner TEMP is on another drive.
@@ -157,7 +159,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(set(output.iterdir()), {package})
 
     def test_reject_runtime_files_directories_missing_notices_and_empty_files(self):
-        for name in ('journal.bin', 'presets.json', 'unexpected.ini'):
+        for name in ('journal.bin', 'presets.json', 'unexpected.ini', 'ern-relics/extra.ini'):
             path = self.source / name
             path.write_bytes(b'local state')
             with self.assertRaises(ValueError):

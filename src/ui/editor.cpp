@@ -24,17 +24,12 @@ void change_value(const std::string &previous, const std::string &current) {
     line("-", previous, removed);
 }
 
+void effect_tooltip(const Appearance &appearance, RichTextView text, ImVec4 default_color = ivory) {
+    rich_tooltip(appearance, text, default_color);
+}
+
 void effect_tooltip(const Appearance &appearance, const std::string &text) {
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {appearance.space(2), appearance.space(2)});
-    ImGui::PushFont(ImGui::GetIO().FontDefault);
-    ImGui::BeginTooltip();
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() +
-                           std::min(ImGui::GetFontSize() * 28, ImGui::GetIO().DisplaySize.x * .4f));
-    ImGui::TextUnformatted(text.c_str());
-    ImGui::PopTextWrapPos();
-    ImGui::EndTooltip();
-    ImGui::PopFont();
-    ImGui::PopStyleVar();
+    rich_tooltip(appearance, {text, {}}, ivory);
 }
 
 void change_tooltip(const EditorView &rt, const Appearance &appearance, const Draft &draft,
@@ -98,7 +93,7 @@ void relic_tiles(const EditorView &rt, EditorState &state, const Appearance &app
         const RelicInfo *info = nullptr;
         const Effects *effects = nullptr;
         struct Row {
-            std::string effect_label, curse_label;
+            RichText effect_label, curse_label;
             float effect_height = 0, curse_height = 0;
         };
         std::array<Row, effects_per_relic> rows;
@@ -122,13 +117,14 @@ void relic_tiles(const EditorView &rt, EditorState &state, const Appearance &app
             if (tile.effects->rows[effect].effect == UINT32_MAX)
                 continue;
             tile.rows[effect].effect_label =
-                rt.presentation().describe(tile.effects->rows[effect].effect);
+                rt.presentation().describe_rich(tile.effects->rows[effect].effect);
             tile.rows[effect].effect_height = appearance.space(5);
             tile_height += tile.rows[effect].effect_height;
             if (i >= effects_per_relic) {
                 const auto id = tile.effects->rows[effect].curse;
-                tile.rows[effect].curse_label =
-                    id == UINT32_MAX ? "No curse" : rt.presentation().describe(id);
+                tile.rows[effect].curse_label = id == UINT32_MAX
+                                                    ? RichText{"No curse", {}}
+                                                    : rt.presentation().describe_rich(id);
                 tile.rows[effect].curse_height =
                     std::max(appearance.space(4), ImGui::GetFontSize());
                 tile_height += tile.rows[effect].curse_height;
@@ -255,19 +251,21 @@ void relic_tiles(const EditorView &rt, EditorState &state, const Appearance &app
                 const bool effect_changed = rt.editing_supported() && !locked && rt.drafts[i] &&
                                             effects.rows[effect].effect !=
                                                 rt.drafts[i]->original.effects.rows[effect].effect;
-                const auto label = elide_text(tile.rows[effect].effect_label.c_str(), text_width);
-                const auto alignment = align_row(start.y, tile.rows[effect].effect_height,
-                                                 appearance.space(5), text_ink(label.c_str()));
+                const auto elided =
+                    elide_rich_text(tile.rows[effect].effect_label.view(), text_width);
+                const auto alignment =
+                    align_row(start.y, tile.rows[effect].effect_height, appearance.space(5),
+                              text_ink(elided.displayed.c_str()));
                 appearance.effect_icon(rt.presentation(), effects.rows[effect].effect,
                                        {start.x, alignment.icon_y}, appearance.space(5), locked);
-                draw->AddText(nullptr, 0, {clip.x, alignment.text_y},
-                              ImGui::GetColorU32(effect_changed ? amber : ivory), label.c_str(),
-                              nullptr, 0, &clip);
-                if (label != tile.rows[effect].effect_label && ImGui::IsItemHovered() &&
+                draw_rich_text_elided({clip.x, alignment.text_y},
+                                      tile.rows[effect].effect_label.view(), elided,
+                                      effect_changed ? amber : ivory, &clip, !effect_changed);
+                if (elided.elided && ImGui::IsItemHovered() &&
                     ImGui::IsMouseHoveringRect({clip.x, clip.y}, {clip.z, clip.w}))
-                    effect_tooltip(appearance, tile.rows[effect].effect_label);
+                    effect_tooltip(appearance, tile.rows[effect].effect_label.view(), ivory);
                 y += tile.rows[effect].effect_height;
-                if (!tile.rows[effect].curse_label.empty()) {
+                if (!tile.rows[effect].curse_label.plain.empty()) {
                     const bool curse_changed =
                         rt.editing_supported() && !locked && rt.drafts[i] &&
                         effects.rows[effect].curse !=
@@ -276,16 +274,17 @@ void relic_tiles(const EditorView &rt, EditorState &state, const Appearance &app
                                        : effects.rows[effect].curse == UINT32_MAX ? muted
                                                                                   : ice;
                     const ImVec4 curse_clip{clip.x, y, clip.z, y + tile.rows[effect].curse_height};
-                    const auto curse_label =
-                        elide_text(tile.rows[effect].curse_label.c_str(), text_width);
-                    const auto curse_ink = text_ink(curse_label.c_str());
-                    draw->AddText(nullptr, 0, {clip.x, std::round(y - curse_ink.x)},
-                                  ImGui::GetColorU32(color), curse_label.c_str(), nullptr, 0,
-                                  &curse_clip);
-                    if (curse_label != tile.rows[effect].curse_label && ImGui::IsItemHovered() &&
+                    const auto curse_elided =
+                        elide_rich_text(tile.rows[effect].curse_label.view(), text_width);
+                    const auto curse_ink = text_ink(curse_elided.displayed.c_str());
+                    draw_rich_text_elided({clip.x, std::round(y - curse_ink.x)},
+                                          tile.rows[effect].curse_label.view(), curse_elided, color,
+                                          &curse_clip, !curse_changed);
+                    if (curse_elided.elided && ImGui::IsItemHovered() &&
                         ImGui::IsMouseHoveringRect({curse_clip.x, curse_clip.y},
                                                    {curse_clip.z, curse_clip.w}))
-                        effect_tooltip(appearance, tile.rows[effect].curse_label);
+                        effect_tooltip(appearance, tile.rows[effect].curse_label.view(),
+                                       effects.rows[effect].curse == UINT32_MAX ? muted : ice);
                     y += tile.rows[effect].curse_height;
                 }
                 y += appearance.space(2);
@@ -314,8 +313,8 @@ void effect_field(const EditorView &rt, EditorState &state, const Appearance &ap
     ImGui::BeginDisabled(index.row >= static_cast<std::size_t>(count));
     const auto describe = [&](auto id) {
         return index.field == EffectField::Curse && id == UINT32_MAX
-                   ? std::string("No curse")
-                   : rt.presentation().describe(id);
+                   ? RichText{"No curse", {}}
+                   : rt.presentation().describe_rich(id);
     };
     const auto label = describe(effect_at(draft.effects, index));
     const auto position = ImGui::GetCursorScreenPos();
@@ -326,32 +325,31 @@ void effect_field(const EditorView &rt, EditorState &state, const Appearance &ap
                            position.x + width - appearance.space(2) - badge_width,
                            position.y + appearance.space(9)};
     const float text_width = std::max(0.f, text_clip.z - text_clip.x);
-    const auto displayed = elide_text(label.c_str(), text_width);
+    const auto elided = elide_rich_text(label.view(), text_width);
     const float height = appearance.space(9);
     const auto alignment =
-        align_row(position.y, height, appearance.space(5), text_ink(displayed.c_str()));
+        align_row(position.y, height, appearance.space(5), text_ink(elided.displayed.c_str()));
     if (selection_card("##effect", state.selected_effect == index, {width, height})) {
         state.selected_effect = index;
         state.status = {};
     }
-    auto *draw = ImGui::GetWindowDrawList();
     appearance.effect_icon(rt.presentation(), effect_at(draft.effects, index),
                            {position.x + appearance.space(2), alignment.icon_y},
                            appearance.space(5));
+    const auto default_color = index.field == EffectField::Effect              ? ivory
+                               : effect_at(draft.effects, index) == UINT32_MAX ? muted
+                                                                               : ice;
     if (text_width > 0)
-        draw->AddText(nullptr, 0, {text_clip.x, alignment.text_y},
-                      ImGui::GetColorU32(index.field == EffectField::Effect              ? ivory
-                                         : effect_at(draft.effects, index) == UINT32_MAX ? muted
-                                                                                         : ice),
-                      displayed.c_str(), nullptr, 0, &text_clip);
+        draw_rich_text_elided({text_clip.x, alignment.text_y}, label.view(), elided, default_color,
+                              &text_clip);
     if (changed) {
         if (appearance.trailing_badge("Changed", {position.x, position.y, width, height}, amber))
             change_tooltip(rt, appearance, draft, index);
-    } else if (displayed != label && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) &&
+    } else if (elided.elided && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) &&
                ImGui::IsMouseHoveringRect(
                    {text_clip.x, position.y},
                    {position.x + width - appearance.space(2), position.y + height}))
-        effect_tooltip(appearance, label);
+        effect_tooltip(appearance, label.view(), default_color);
     ImGui::EndDisabled();
     ImGui::PopID();
     ImGui::PopID();
@@ -360,8 +358,8 @@ void effect_field(const EditorView &rt, EditorState &state, const Appearance &ap
 void effect_browser(const EditorView &rt, std::optional<EditorAction> &action, EditorState &state,
                     const Appearance &appearance, const Draft &draft) {
     const auto index = state.selected_effect;
-    const auto choices = state.choice_cache.get(
-        {rt.rules, rt.resources, draft.original.item_id, draft.effects, index, rt.context});
+    const auto choices = state.choice_cache.get({rt.rules, rt.resources, draft.original.item_id,
+                                                 draft.effects, index, rt.context, rt.fmg_colors});
     const bool curses = choices->curses;
     const bool deep = choices->deep;
     vertical_gap(appearance.space(2));
@@ -465,9 +463,8 @@ void effect_browser(const EditorView &rt, std::optional<EditorAction> &action, E
             const ImVec4 text_clip{row.x + appearance.space(8), row.y,
                                    row.x + row_width - tag_width, row.y + row_height};
             if (text_width > 0)
-                ImGui::GetWindowDrawList()->AddText(
-                    nullptr, 0, {text_clip.x, alignment.text_y}, ImGui::GetColorU32(ivory),
-                    choice.description.c_str(), nullptr, text_width, &text_clip);
+                draw_rich_text_wrapped({text_clip.x, alignment.text_y}, text_width,
+                                       {choice.description, choice.spans}, ivory, &text_clip);
             bool tag_hovered = false;
             if (!choice.tag.empty()) {
                 tag_hovered = appearance.trailing_badge(
@@ -640,10 +637,8 @@ void draft_footer(const EditorView &rt, std::optional<EditorAction> &action, Edi
                                            ": Effects are stored out of canonical order.",
                                        NoticeKind::Warning);
                 warning.dismissible = false;
-                if (rt.editing_supported()) {
-                    warning.action = NoticeAction::SortSlot;
-                    warning.slot = state.selected;
-                }
+                warning.action = NoticeAction::SortSlot;
+                warning.slot = state.selected;
                 message = &warning;
             }
         }

@@ -10,6 +10,7 @@ namespace ern::ui {
 struct EffectChoice {
     std::uint32_t id;
     std::string description;
+    std::vector<TextSpan> spans;
     ChoiceValidation validation;
     std::string tag;
 };
@@ -28,6 +29,7 @@ struct EffectChoiceInputs {
     Effects effects;
     EffectPosition position;
     RuleContext context;
+    bool fmg_colors = true;
     bool operator==(const EffectChoiceInputs &other) const;
 };
 

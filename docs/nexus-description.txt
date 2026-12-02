@@ -66,10 +66,11 @@ Restart the game after changing regulation.bin.
 
 [b]Configuration[/b]
 
-Edit ern-relics.ini beside the installed DLL to change the hotkey or initial
-visibility. Hotkeys support F1 through F24 as Windows virtual-key codes, such as
-0x77 for F8 or 0x78 for F9. Restart the game after changing the configuration.
-Keep the default reader settings for supported editing.
+Edit ern-relics/config.ini beside the installed DLL (or open it in ME3
+Manager's Config Editor) to change the hotkey, initial visibility, or modded
+FMG color rendering. Hotkeys support F1 through F24, such as F8 or F9.
+Restart the game after changing the configuration. Keep the default reader
+settings for supported editing.
 
 [b]Troubleshooting[/b]
 

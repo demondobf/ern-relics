@@ -8,6 +8,7 @@ from pathlib import Path
 
 from tools.build.output import temporary_directory
 from tools.process import ROOT, cli, run
+from tools.release.manifest import CONFIG_FILE
 
 
 def verify(
@@ -25,16 +26,18 @@ def verify(
     )
     game = Path(game_directory).resolve(strict=True) if game_directory is not None else None
     regulation = Path(regulation_path).resolve(strict=True) if regulation_path is not None else None
-    ini = runtime / 'ern-relics.ini'
+    ini = runtime / CONFIG_FILE
     if package_directory is not None and not ini.is_file():
-        raise ValueError('The package is missing ern-relics.ini')
+        raise ValueError(f'The package is missing {CONFIG_FILE}')
     with temporary_directory() as directory:
-        for source in (
-            build / 'ern-relics-host.exe',
-            runtime / 'ern-relics.dll',
-            ini if ini.is_file() else root / 'config/ern-relics.ini',
+        for source, relative in (
+            (build / 'ern-relics-host.exe', 'ern-relics-host.exe'),
+            (runtime / 'ern-relics.dll', 'ern-relics.dll'),
+            (ini if ini.is_file() else root / 'config/ern-relics.ini', CONFIG_FILE),
         ):
-            shutil.copy2(source, directory / source.name)
+            destination = directory / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
         for source in (
             build / 'ern-relics-host.pdb',
             runtime / 'ern-relics.pdb',

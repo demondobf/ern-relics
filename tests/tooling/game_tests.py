@@ -16,6 +16,7 @@ from unittest.mock import patch
 from tools.build.output import remove_child
 from tools.game.backup_saves import backup
 from tools.game.launch_test import launch
+from tools.release.manifest import CONFIG_FILE
 
 
 class GameToolTests(unittest.TestCase):
@@ -26,7 +27,9 @@ class GameToolTests(unittest.TestCase):
         self.package = self.root / 'Package [named]'
         self.package.mkdir()
         (self.package / 'ern-relics.dll').write_bytes(b'fixture DLL')
-        (self.package / 'ern-relics.ini').write_text('initial configuration')
+        config = self.package / CONFIG_FILE
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text('initial configuration')
         (self.package / 'keep.txt').write_text('keep')
         self.me3, self.game = self.root / 'ME3 [local].exe', self.root / 'Game local.exe'
         for path in (self.me3, self.game):
@@ -64,8 +67,12 @@ class GameToolTests(unittest.TestCase):
                 if os.name == 'nt':
                     self.assertIn('startupinfo', process.call_args.kwargs)
             self.assertEqual(
-                {path.name for path in self.package.iterdir()},
-                {'ern-relics.dll', 'ern-relics.ini', 'keep.txt'},
+                {
+                    path.relative_to(self.package).as_posix()
+                    for path in self.package.rglob('*')
+                    if path.is_file()
+                },
+                {'ern-relics.dll', CONFIG_FILE, 'keep.txt'},
             )
             self.assertEqual(Path.cwd(), self.root)
         finally:
@@ -88,7 +95,9 @@ class GameToolTests(unittest.TestCase):
         package = self.root / 'Package \U0001f9ea'
         package.mkdir()
         (package / 'ern-relics.dll').write_bytes(b'fixture DLL')
-        (package / 'ern-relics.ini').write_text('initial configuration')
+        config = package / CONFIG_FILE
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text('initial configuration')
         with (
             patch('tools.game.launch_test.game_running', return_value=False),
             redirect_stdout(io.StringIO()),
@@ -123,7 +132,7 @@ class GameToolTests(unittest.TestCase):
         with patch('tools.game.launch_test.game_running', return_value=False):
             launch(self.package, self.me3, self.game, True, output)
             installation = output / 'installation'
-            ini = installation / 'ern-relics.ini'
+            ini = installation / CONFIG_FILE
             ini.write_text('my configuration')
             (installation / 'presets').mkdir()
             preset = installation / 'presets/my-preset.json'
@@ -131,7 +140,7 @@ class GameToolTests(unittest.TestCase):
             journal = installation / 'edits.jsonl'
             journal.write_text('my journal')
             (self.package / 'ern-relics.dll').write_bytes(b'updated DLL')
-            (self.package / 'ern-relics.ini').write_text('updated defaults')
+            (self.package / CONFIG_FILE).write_text('updated defaults')
             launch(self.package, self.me3, self.game, True, output)
         remove_child(self.root, self.package)
         self.assertEqual((installation / 'ern-relics.dll').read_bytes(), b'updated DLL')
@@ -148,7 +157,8 @@ class GameToolTests(unittest.TestCase):
         dll.write_bytes(b'previous DLL')
         target = self.root / 'outside'
         target.mkdir()
-        ini = installation / 'ern-relics.ini'
+        ini = installation / CONFIG_FILE
+        ini.parent.mkdir(parents=True, exist_ok=True)
         if os.name == 'nt':
             subprocess.run(
                 [

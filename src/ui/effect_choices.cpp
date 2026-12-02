@@ -4,7 +4,7 @@
 namespace ern::ui {
 bool EffectChoiceInputs::operator==(const EffectChoiceInputs &other) const {
     if (rules != other.rules || resources != other.resources || item_id != other.item_id ||
-        effects != other.effects || position != other.position ||
+        effects != other.effects || position != other.position || fmg_colors != other.fmg_colors ||
         context.index() != other.context.index())
         return false;
     if (const auto *dlc = std::get_if<DlcState>(&context))
@@ -24,7 +24,7 @@ PreparedEffectChoices prepare_effect_choices(const EffectChoiceInputs &inputs) {
         result.can_clear = std::holds_alternative<AvailableChoice>(
             rules.validate_choice(inputs.item_id, cleared, inputs.position, inputs.context));
     }
-    const CatalogPresentation presentation{rules, *inputs.resources};
+    const CatalogPresentation presentation{rules, *inputs.resources, inputs.fmg_colors};
     for (auto &candidate : presentation.candidates(inputs.item_id, result.curses)) {
         auto proposed = inputs.effects;
         effect_at(proposed, inputs.position) = candidate.effect->id;
@@ -41,8 +41,8 @@ PreparedEffectChoices prepare_effect_choices(const EffectChoiceInputs &inputs) {
                                                                    : "Unavailable";
         const auto group = effect_group(candidate.description);
         result.groups[static_cast<std::size_t>(group)].push_back(
-            {candidate.effect->id, std::move(candidate.description), std::move(validation),
-             std::move(tag)});
+            {candidate.effect->id, std::move(candidate.description), std::move(candidate.spans),
+             std::move(validation), std::move(tag)});
     }
     return result;
 }

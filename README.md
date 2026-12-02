@@ -68,11 +68,12 @@ live in `presets/` beside the DLL.
 
 ## Configuration and troubleshooting
 
-Set the hotkey and initial visibility in the installed `ern-relics.ini` beside
-the DLL. The [sample configuration](config/ern-relics.ini) shows the defaults.
-Hotkeys support **F1 through F24**, using Windows virtual-key codes, such as
-`0x77` for F8 or `0x78` for F9. Restart the game after changing the configuration.
-Keep the default reader settings for supported editing.
+Set the hotkey, initial visibility, and modded FMG color rendering in the
+installed `ern-relics/config.ini` beside the DLL. The
+[sample configuration](config/ern-relics.ini) shows the defaults. Hotkeys
+support **F1 through F24**, such as `F8` or `F9`. Restart the game after
+changing the configuration. Keep the default reader settings for supported
+editing.
 
 Open **Diagnostics** to see why editing is locked or assets are missing.
 For error details, check `ern-relics.log` beside the DLL.

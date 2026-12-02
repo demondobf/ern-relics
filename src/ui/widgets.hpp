@@ -1,6 +1,7 @@
 #pragma once
 
 #include <imgui.h>
+#include "data/asset_types.hpp"
 #include "ui/ui_layout.hpp"
 #include <cstdint>
 #include <cmath>
@@ -88,6 +89,19 @@ struct RowAlignment {
 };
 RowAlignment align_row(float top, float height, float icon_size, ImVec2 ink);
 std::string elide_text(const char *text, float width);
+struct ElidedRichText {
+    std::string displayed;
+    std::size_t prefix_length = 0;
+    bool elided = false;
+};
+ElidedRichText elide_rich_text(RichTextView text, float width);
+void draw_rich_text_elided(ImVec2 position, RichTextView text, const ElidedRichText &elided,
+                           ImVec4 default_color, const ImVec4 *clip = nullptr,
+                           bool use_spans = true);
+void draw_rich_text_wrapped(ImVec2 position, float wrap_width, RichTextView text,
+                            ImVec4 default_color, const ImVec4 *clip = nullptr,
+                            bool use_spans = true);
+void rich_tooltip(const Appearance &appearance, RichTextView text, ImVec4 default_color = ivory);
 void notice(const Notice &message);
 void vertical_gap(float height);
 bool button(const char *label, ImVec2 size = {});

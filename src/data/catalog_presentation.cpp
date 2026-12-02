@@ -28,16 +28,24 @@ std::string CatalogPresentation::name(const RelicInfo *item) const {
                : "Relic ID " + std::to_string(item->id);
 }
 
-std::string CatalogPresentation::describe(std::uint32_t id) const {
+RichText CatalogPresentation::describe_rich(std::uint32_t id) const {
     if (id == UINT32_MAX)
-        return "Empty effect slot";
+        return {"Empty effect slot", {}};
     const auto *effect = rules_.effects().find(id);
     if (!effect)
-        return "Unknown effect. ID " + std::to_string(id);
+        return {"Unknown effect. ID " + std::to_string(id), {}};
     const auto found = assets_.effect_names.find(effect->text_id);
-    return found != assets_.effect_names.end() && !found->second.empty()
-               ? found->second
-               : "Effect ID " + std::to_string(id);
+    if (found == assets_.effect_names.end() || found->second.empty())
+        return {"Effect ID " + std::to_string(id), {}};
+    if (!fmg_colors_)
+        return {found->second, {}};
+    const auto spans = assets_.effect_spans.find(effect->text_id);
+    return {found->second,
+            spans != assets_.effect_spans.end() ? spans->second : std::vector<TextSpan>{}};
+}
+
+std::string CatalogPresentation::describe(std::uint32_t id) const {
+    return describe_rich(id).plain;
 }
 
 std::optional<unsigned int> CatalogPresentation::cell(IconKey key) const {
@@ -63,8 +71,10 @@ std::optional<unsigned int> CatalogPresentation::effect_cell(std::uint32_t id) c
 std::vector<PresentedEffect> CatalogPresentation::candidates(std::uint32_t item_id,
                                                              bool curses) const {
     std::vector<PresentedEffect> result;
-    for (const auto *effect : rules_.candidates(item_id, curses))
-        result.push_back({effect, describe(effect->id)});
+    for (const auto *effect : rules_.candidates(item_id, curses)) {
+        auto text = describe_rich(effect->id);
+        result.push_back({effect, std::move(text.plain), std::move(text.spans)});
+    }
     std::sort(result.begin(), result.end(), [](const auto &left, const auto &right) {
         return left.description == right.description ? left.effect->id < right.effect->id
                                                      : left.description < right.description;

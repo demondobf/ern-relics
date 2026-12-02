@@ -13,6 +13,7 @@ from pathlib import Path
 
 from tools.build.output import safe_path, temporary_directory
 from tools.process import ROOT, cli, hidden_process, run
+from tools.release.manifest import CONFIG_FILE
 
 
 def game_running():
@@ -31,7 +32,7 @@ def launch(
 ):
     package = Path(package_directory).resolve(strict=True)
     me3, game = Path(me3_exe).resolve(strict=True), Path(game_exe).resolve(strict=True)
-    for path in (me3, game, package / 'ern-relics.dll', package / 'ern-relics.ini'):
+    for path in (me3, game, package / 'ern-relics.dll', package / CONFIG_FILE):
         if not path.is_file():
             raise ValueError(f'Required file not found: {path}')
     if game_running():
@@ -46,14 +47,15 @@ def launch(
     installation = safe_path(output / 'installation')
     installation.mkdir(exist_ok=True)
     native_dll = safe_path(installation / 'ern-relics.dll')
-    ini = safe_path(installation / 'ern-relics.ini')
+    ini = safe_path(installation / CONFIG_FILE)
     with temporary_directory(installation, '.stage-') as stage:
         shutil.copy2(package / 'ern-relics.dll', stage / 'ern-relics.dll')
         if native_dll.exists():
             native_dll.chmod(native_dll.stat().st_mode | stat.S_IWRITE)
         (stage / 'ern-relics.dll').replace(native_dll)
     if not ini.exists():
-        shutil.copy2(package / 'ern-relics.ini', ini)
+        ini.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(package / CONFIG_FILE, ini)
     profile = output / 'nightreign-relics-test.me3'
     native = json.dumps(native_dll.as_posix(), ensure_ascii=False)
     profile.write_text(

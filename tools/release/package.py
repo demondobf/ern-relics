@@ -22,15 +22,45 @@ class ReleaseArtifacts:
     sha256: str
 
 
+PACKAGE_DIRECTORIES = frozenset(
+    parent.as_posix()
+    for filename in PACKAGE_FILES
+    for parent in Path(filename).parents
+    if parent != Path('.')
+)
+
+
+def collect_package_files(directory):
+    root = safe_path(directory)
+    if not root.is_dir():
+        return None
+    files = {}
+    pending = [root]
+    while pending:
+        current = pending.pop()
+        for entry in current.iterdir():
+            entry = safe_path(entry)
+            relative = entry.relative_to(root).as_posix()
+            if entry.is_dir():
+                if relative not in PACKAGE_DIRECTORIES:
+                    return None
+                pending.append(entry)
+            elif entry.is_file():
+                files[relative] = entry
+            else:
+                return None
+    if set(files) != PACKAGE_FILES:
+        return None
+    return files
+
+
 def verify_package(package, candidate):
-    if (
-        not safe_path(package).is_dir()
-        or {path.name for path in package.iterdir()} != PACKAGE_FILES
-    ):
+    files = collect_package_files(package)
+    if files is None:
         raise ValueError(f'The release package contains unexpected or missing files: {package}')
     for filename in sorted(PACKAGE_FILES):
-        path = safe_path(package / filename)
-        if not path.is_file() or path.read_bytes() != (candidate / filename).read_bytes():
+        path = files[filename]
+        if path.read_bytes() != (candidate / filename).read_bytes():
             raise ValueError(f'The release package does not match the candidate: {path}')
 
 
@@ -85,10 +115,8 @@ def package_release(package_directory, version, output_directory=ROOT / 'dist', 
     if version.endswith('-dev'):
         raise ValueError('The -dev suffix is reserved for replaceable development output')
     source, dist = safe_path(package_directory), safe_path(output_directory)
-    items = list(source.iterdir())
-    if {path.name for path in items} != PACKAGE_FILES or any(
-        not safe_path(path).is_file() or path.stat().st_size == 0 for path in items
-    ):
+    files = collect_package_files(source)
+    if files is None or any(path.stat().st_size == 0 for path in files.values()):
         raise ValueError('Package only a clean build containing the expected release files')
     name = f'ern-relics-{version}'
     package, archive = dist / name, dist / f'{name}.zip'
@@ -107,7 +135,9 @@ def package_release(package_directory, version, output_directory=ROOT / 'dist', 
         staged_package = stage / name
         staged_package.mkdir()
         for filename in sorted(PACKAGE_FILES):
-            shutil.copy2(source / filename, staged_package / filename)
+            destination = staged_package / filename
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / filename, destination)
         staged_archive = stage / archive.name
         if package in existing:
             verify_package(package, staged_package)

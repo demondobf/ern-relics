@@ -290,6 +290,7 @@ std::shared_ptr<EditorView> EditorApplication::snapshot() {
     next->journal_path = runtime_.journal_path();
     next->hotkey = runtime_.hotkey();
     next->open_on_start = runtime_.open_on_start();
+    next->fmg_colors = runtime_.fmg_colors();
     next->can_undo = runtime_.can_undo();
     next->presets = presets_;
     next->preset_error = preset_error_;

@@ -94,7 +94,8 @@ add_library(ern_relic_model STATIC
     src/relics/relic_catalog.cpp
     src/relics/relic_validator.cpp
     src/relics/relic_drafts.cpp
-    src/relics/preset.cpp)
+    src/relics/preset.cpp
+    src/relics/preset_code.cpp)
 target_include_directories(ern_relic_model PUBLIC src)
 
 add_library(ern_game_memory STATIC

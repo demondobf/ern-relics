@@ -38,6 +38,12 @@ struct SavePreset {
     std::string name;
     PresetSaveMode mode = PresetSaveMode::Create;
 };
+struct ImportPreset {
+    static constexpr auto freshness = ActionFreshness::Independent;
+    std::string name;
+    Preset preset;
+    PresetSaveMode mode = PresetSaveMode::Create;
+};
 struct DeletePreset {
     static constexpr auto freshness = ActionFreshness::Independent;
     std::string name;
@@ -48,7 +54,7 @@ struct LoadPreset {
 };
 using EditorAction =
     std::variant<RefreshInspection, SetEffect, ReloadSlot, DiscardDrafts, ApplyDrafts, UndoEdit,
-                 ReloadPresets, SavePreset, DeletePreset, LoadPreset>;
+                 ReloadPresets, SavePreset, ImportPreset, DeletePreset, LoadPreset>;
 
 struct AppliedDrafts {
     DraftApplyResult result;

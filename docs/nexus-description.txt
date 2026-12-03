@@ -9,7 +9,7 @@ Open the overlay at Roundtable Hold, review your changes, and apply them togethe
 [*]Edit normal relic effects and Deep Relic effects with paired curses.
 [*]Search effects and check combinations against the active roll rules.
 [*]Stage changes across slots, apply a batch, and undo the last applied batch.
-[*]Save equipped effects as presets and preview compatibility before loading them.
+[*]Save equipped effects as presets, share them as compact codes, and preview compatibility before loading them.
 [/list]
 
 Effect choices follow the roll rules in your active Mod Engine 3 profile.
@@ -48,9 +48,11 @@ If Apply or Undo stops partway, completed changes remain and the overlay reports
 the failure.
 
 In Presets, enter a name and click Save preset to capture equipped effects.
-Select a preset to preview compatibility, then click Load into drafts. Review
-those drafts before applying. Unapplied drafts and locked or invalid relics are
-omitted when saving a preset.
+Select a preset to preview compatibility, click Copy code to copy a shareable
+ERN1- code, or click Load into drafts and review those drafts before applying.
+Click Import code to paste a shared code (or preset JSON), preview its slots,
+and either save it or load it straight into drafts. Unapplied drafts and locked
+or invalid relics are omitted when saving a preset.
 
 [b]Limits[/b]
 

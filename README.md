@@ -46,7 +46,9 @@ changes persist after restarting.
 Drafts remain as you switch slots. **Discard changes** clears unapplied drafts.
 **Undo** restores the last applied batch. Returning to the title screen or changing
 character clears drafts and Undo. If Apply or Undo stops partway, completed changes
-stay in place and the overlay reports the failure.
+stay in place and the overlay reports the failure. Equipped rolled relics with
+illegal combinations or out-of-order effects are marked **Invalid** or **Unsorted**;
+use **Sort effects** on an unsorted relic to stage the canonical order.
 
 Only rolled relics are editable. The editor cannot create relics, change their
 color, or edit unequipped inventory. Apply requires a valid roll. Effects that
@@ -69,9 +71,9 @@ live in `presets/` beside the DLL.
 ## Configuration and troubleshooting
 
 Set the hotkey, initial visibility, and modded FMG color rendering in the
-installed `ern-relics/config.ini` beside the DLL. The
-[sample configuration](config/ern-relics.ini) shows the defaults. Hotkeys
-support **F1 through F24**, such as `F8` or `F9`. Restart the game after
+installed `ern-relics/config.ini` beside the DLL (or in ME3 Manager's Config
+Editor). The [sample configuration](config/ern-relics.ini) shows the defaults.
+Hotkeys support **F1 through F24**, such as `F8` or `F9`. Restart the game after
 changing the configuration. Keep the default reader settings for supported
 editing.
 

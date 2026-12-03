@@ -45,7 +45,9 @@ Drafts remain as you switch slots. Discard changes clears unapplied drafts.
 Undo restores the last applied batch in the current character session.
 Returning to the title screen or changing character clears drafts and Undo.
 If Apply or Undo stops partway, completed changes remain and the overlay reports
-the failure.
+the failure. Equipped rolled relics with illegal combinations or out-of-order
+effects are marked Invalid or Unsorted; use Sort effects on an unsorted relic to
+stage the canonical order.
 
 In Presets, enter a name and click Save preset to capture equipped effects.
 Select a preset to preview compatibility, click Copy code to copy a shareable
@@ -92,10 +94,11 @@ redistributing the mod. Third-party components retain their own license terms.
 Game imagery in screenshots retains its owners' rights and is not covered by the
 project's MIT license. See [url=https://github.com/demondobf/ern-relics/blob/main/docs/screenshots/README.md]screenshot sources and usage terms[/url].
 
-Runtime dependencies include Dear ImGui, ProggyClean, stb, MinHook with HDE,
-Zstandard, and bcdec. Research credits include Doublemoses, yk23311, sganggs,
-Smithbox and SoulsFormats contributors, and RConnectMod. Full source links,
-pinned revisions, attributions, and required notices are in ThirdPartyNotices.txt.
+Runtime dependencies include Dear ImGui, ProggyClean, ProggyForever, stb,
+MinHook with HDE, Zstandard, and bcdec. Research credits include Doublemoses,
+yk23311, sganggs, Smithbox and SoulsFormats contributors, and RConnectMod. Full
+source links, pinned revisions, attributions, and required notices are in
+ThirdPartyNotices.txt.
 
 Development used AI coding tools. This page description was drafted with AI.
 

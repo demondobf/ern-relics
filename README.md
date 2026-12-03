@@ -7,7 +7,7 @@ leaving the game.
 - Edit normal relic effects and Deep Relic effects with their paired curses.
 - Search effects and check combinations against the active roll rules.
 - Stage changes across slots, apply them together, and undo the last batch.
-- Save equipped effects as presets and preview compatibility before loading them.
+- Save equipped effects as presets, share them as compact codes, and preview compatibility before loading them.
 
 Effect choices follow the roll rules in your active Mod Engine 3 profile.
 
@@ -59,9 +59,12 @@ game or block controller input.
 
 Open **Presets** and click **Save preset** after entering a name to capture your
 equipped effects. Unapplied drafts and locked or invalid relics are omitted.
-Select a preset to preview compatibility, then click **Load into drafts** and
-review the changes before applying. Presets use your currently equipped relics.
-Files live in `presets/` beside the DLL.
+Select a preset to preview compatibility, click **Copy code** to share it as a
+compact `ERN1-` code, or click **Load into drafts** and review the changes
+before applying. Click **Import code** to paste a shared preset code (or preset
+JSON), preview its slots against your equipped relics, and either save it or
+load it directly into drafts. Presets use your currently equipped relics. Files
+live in `presets/` beside the DLL.
 
 ## Configuration and troubleshooting
 

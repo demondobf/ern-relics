@@ -2,6 +2,7 @@
 #include "support/synthetic_rules.hpp"
 #include "support/synthetic_assets.hpp"
 #include "data/system_fonts.hpp"
+#include "relics/preset_code.hpp"
 #include "ui/editor.hpp"
 #include "ui/presets.hpp"
 #include "ui/diagnostics.hpp"
@@ -469,6 +470,138 @@ void preset_replacement(float height) {
             "Worker failure left a replacement available for confirmation");
 }
 
+void preset_share_and_import(float height) {
+    auto view = fixture(false, false);
+    ern::Preset preset;
+    preset.slots[0] = view.drafts[0]->effects;
+    preset.slots[3] = view.drafts[0]->effects;
+    preset.slots[3]->rows[2].curse = 900001;
+    view.presets = std::make_shared<const std::vector<ern::SavedPreset>>(
+        std::vector<ern::SavedPreset>{{"Fixture preset", preset}});
+    Frame frame(height, view);
+    std::string clipboard;
+    auto &platform = ImGui::GetPlatformIO();
+    platform.Platform_ClipboardUserData = &clipboard;
+    platform.Platform_GetClipboardTextFn = [](ImGuiContext *ctx) -> const char * {
+        return static_cast<std::string *>(ctx->PlatformIO.Platform_ClipboardUserData)->c_str();
+    };
+    platform.Platform_SetClipboardTextFn = [](ImGuiContext *ctx, const char *text) {
+        *static_cast<std::string *>(ctx->PlatformIO.Platform_ClipboardUserData) = text ? text : "";
+    };
+    ern::ui::PresetBrowser browser;
+    browser.selected = "Fixture preset";
+    std::optional<ern::EditorAction> action;
+    const auto bounds = ern::editor_bounds(ImGui::GetIO().DisplaySize.x, height);
+    const auto render = [&] {
+        for (int i = 0; i < 3; ++i) {
+            frame.begin();
+            ern::ui::draw_presets(view, action, browser, frame.appearance,
+                                  &std::get<ern::EquippedRelics>(view.inspection), bounds);
+            Frame::end();
+        }
+    };
+    const auto activate = [&](const char *window, const char *label) {
+        const auto *exact = ImGui::FindWindowByName(window);
+        ImGui::ActivateItemByID(ImHashStr(label, 0, exact ? exact->ID : child(window).ID));
+        render();
+    };
+    const auto import_modal = []() -> const ImGuiWindow & {
+        const auto *window = ImGui::FindWindowByName("Import preset");
+        require(window != nullptr, "Import modal window was not created");
+        return *window;
+    };
+
+    render();
+    activate("/preset-preview_", "Copy code");
+    const auto decoded = ern::decode_preset_code(clipboard);
+    require(!action && std::holds_alternative<ern::PresetCode>(decoded) &&
+                std::get<ern::PresetCode>(decoded) == ern::PresetCode{"Fixture preset", preset} &&
+                browser.feedback.title == "Preset code copied",
+            "Copy code did not write a valid share code and confirmation notice");
+
+    // Open Import preset, paste from clipboard, verify preview cards and overwrite path.
+    activate("render-check", "Import code");
+    require(import_modal().Active, "Import code did not open the import modal");
+    activate("Import preset", "Paste");
+    require(std::string_view(browser.import_dialog.name) == "Fixture preset",
+            "Pasting a named preset code did not pre-fill the preset name");
+    const auto &modal = import_modal();
+    require(modal.Pos.x >= bounds.x - 1 &&
+                modal.Pos.x + modal.Size.x <= bounds.x + bounds.width + 1 &&
+                modal.Pos.y >= bounds.y - 1 &&
+                modal.Pos.y + modal.Size.y <= bounds.y + bounds.height + 1,
+            "The import modal overflowed the editor bounds");
+    for (const auto *window : ImGui::GetCurrentContext()->Windows)
+        if (window->Active && std::strstr(window->Name, "/preset-slot_"))
+            require(window->ScrollMax.y == 0,
+                    "An import preview card clipped its effects or curses");
+    activate("Import preset", "Replace preset");
+    const auto *replaced = action ? std::get_if<ern::ImportPreset>(&*action) : nullptr;
+    require(replaced && replaced->name == "Fixture preset" && replaced->preset == preset &&
+                replaced->mode == ern::PresetSaveMode::Replace &&
+                ImGui::GetCurrentContext()->OpenPopupStack.empty(),
+            "Confirming an existing-name import did not emit a Replace ImportPreset");
+    action.reset();
+
+    // Import with a new name emits Create ImportPreset.
+    activate("render-check", "Import code");
+    activate("Import preset", "Paste");
+    std::copy_n("Shared build", sizeof("Shared build"), browser.import_dialog.name);
+    render();
+    activate("Import preset", "Save preset");
+    const auto *created = action ? std::get_if<ern::ImportPreset>(&*action) : nullptr;
+    require(created && created->name == "Shared build" && created->preset == preset &&
+                created->mode == ern::PresetSaveMode::Create &&
+                ImGui::GetCurrentContext()->OpenPopupStack.empty(),
+            "Importing with a new name did not emit a Create ImportPreset");
+    action.reset();
+
+    // Load directly into drafts from the import modal without saving.
+    activate("render-check", "Import code");
+    activate("Import preset", "Paste");
+    activate("Import preset", "Load into drafts");
+    const auto *loaded = action ? std::get_if<ern::LoadPreset>(&*action) : nullptr;
+    require(loaded && loaded->preset == preset &&
+                ImGui::GetCurrentContext()->OpenPopupStack.empty(),
+            "Loading directly from the import modal did not emit LoadPreset");
+    action.reset();
+
+    // Invalid code disables Save/Load, oversized clipboard reports paste error, Escape closes.
+    clipboard = "ERN1-not-a-valid-code";
+    activate("render-check", "Import code");
+    require(import_modal().Active, "Import modal did not reopen for invalid-code check");
+    activate("Import preset", "Paste");
+    require(std::string_view(browser.import_dialog.code) == clipboard && import_modal().Active,
+            "Pasting invalid code closed the import modal or failed to copy text");
+    activate("Import preset", "Save preset");
+    activate("Import preset", "Load into drafts");
+    require(!action, "An invalid preset code emitted an action");
+    require(import_modal().Active, "Clicking disabled Save/Load closed the import modal");
+    clipboard.assign(sizeof(browser.import_dialog.code) + 16, 'A');
+    activate("Import preset", "Paste");
+    require(!browser.import_dialog.paste_error.empty() && import_modal().Active,
+            "Oversized clipboard paste did not report an error");
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Escape, true);
+    render();
+    ImGui::GetIO().AddKeyEvent(ImGuiKey_Escape, false);
+    render();
+    require(!action && ImGui::GetCurrentContext()->OpenPopupStack.empty(),
+            "Escape did not close the import modal");
+
+    // Import works from the empty state (zero saved presets) and closes cleanly on worker failure.
+    view.presets = std::make_shared<const std::vector<ern::SavedPreset>>();
+    browser.selected.clear();
+    clipboard = *ern::encode_preset_code(preset, "First Build");
+    render();
+    activate("render-check", "Import code");
+    require(import_modal().Active, "Import code was unavailable when no presets were saved");
+    activate("Import preset", "Paste");
+    view.application_error = "Injected worker failure";
+    activate("Import preset", "Save preset");
+    require(!action && ImGui::GetCurrentContext()->OpenPopupStack.empty(),
+            "Worker failure left the import modal open or accepted an import");
+}
+
 void glyph_bounds(float height) {
     const auto view = fixture(false, false);
     Frame frame(height, view);
@@ -681,7 +814,9 @@ void stopped_worker(float height, bool presets) {
         require(!child("Delete preset?").Active && child("/preset-browser_").Active,
                 "Worker failure left a preset confirmation open or changed the active page");
         activate("/preset-preview_", "Delete preset");
+        activate("/preset-preview_", "Copy code");
         activate("/preset-preview_", "Load into drafts");
+        activate("/page-content_", "Import code");
         require(!action && ImGui::GetCurrentContext()->OpenPopupStack.empty(),
                 "The stopped Presets page still accepted preset operations");
     } else {
@@ -1582,6 +1717,7 @@ int main() {
                 checkbox_alignment(height);
                 preset_padding(height);
                 preset_replacement(height);
+                preset_share_and_import(height);
                 glyph_bounds(height);
                 menu_transition(height);
                 read_only_and_pending(height);

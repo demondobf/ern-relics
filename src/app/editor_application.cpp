@@ -1,5 +1,6 @@
 #include "app/editor_application.hpp"
 #include "data/system_fonts.hpp"
+#include "relics/effect_encoding.hpp"
 #include <algorithm>
 
 namespace ern {
@@ -197,6 +198,29 @@ EditorOutcome EditorApplication::handle(const SavePreset &action) {
         return EditRejected{EditRejectReason::Locked,
                             "No obtainable relics are equipped. Nothing was saved."};
     if (const auto error = store_.save(action.name, preset, action.mode)) {
+        if (*error == PresetStoreError::AlreadyExists)
+            reload_presets();
+        return *error;
+    }
+    reload_presets();
+    return SavedPresetResult{action.name, count};
+}
+EditorOutcome EditorApplication::handle(const ImportPreset &action) {
+    Preset normalized{};
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < action.preset.slots.size(); ++i) {
+        if (!action.preset.slots[i])
+            continue;
+        const auto fields = encode_effects(*action.preset.slots[i]);
+        if (std::any_of(fields.begin(), fields.end(), [](auto id) { return id != UINT32_MAX; })) {
+            normalized.slots[i] = *action.preset.slots[i];
+            ++count;
+        }
+    }
+    if (!count)
+        return EditRejected{EditRejectReason::Invalid,
+                            "This preset contains no relic templates. Nothing was saved."};
+    if (const auto error = store_.save(action.name, normalized, action.mode)) {
         if (*error == PresetStoreError::AlreadyExists)
             reload_presets();
         return *error;

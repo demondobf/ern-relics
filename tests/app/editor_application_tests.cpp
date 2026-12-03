@@ -563,6 +563,64 @@ void stopped_after_startup() {
                       previous->application_error.empty() && previous->editing_supported(),
                   "The terminal view did not preserve the last published diagnostics");
 }
+
+void import_preset_workflows() {
+    Fixture fixture;
+    ern::EditorApplication app;
+    app.initialize(fixture.environment());
+    app.start();
+    const auto initial = idle(app);
+    const ern::Preset shared{
+        {ern::Effects{{7000400, UINT32_MAX}, {7000602, UINT32_MAX}, {7001802, UINT32_MAX}},
+         ern::empty_effects, std::nullopt}};
+    const ern::Preset expected_normalized{
+        {ern::Effects{{7000400, UINT32_MAX}, {7000602, UINT32_MAX}, {7001802, UINT32_MAX}}}};
+    const ern::Preset replacement{
+        {ern::Effects{{7000401, UINT32_MAX}, {7000601, UINT32_MAX}, {7001801, UINT32_MAX}}}};
+
+    const auto empty_rejected = request(app, ern::ImportPreset{"empty", ern::Preset{}});
+    const auto *rejected = std::get_if<ern::EditRejected>(&outcome(empty_rejected));
+    test::require(rejected && rejected->reason == ern::EditRejectReason::Invalid &&
+                      empty_rejected->presets->empty(),
+                  "Importing an empty preset was not rejected");
+
+    const auto invalid_name = request(app, ern::ImportPreset{"../bad", shared});
+    test::require(std::get<ern::PresetStoreError>(outcome(invalid_name)) ==
+                          ern::PresetStoreError::InvalidName &&
+                      invalid_name->presets->empty(),
+                  "Importing with an invalid name did not report InvalidName");
+
+    // Mutate character session before submitting with the stale initial view:
+    // ImportPreset is ActionFreshness::Independent and must still succeed without writing memory.
+    fixture.put(test::Fixture::base + 0x308, ern::Address{0});
+    await(app, [&](const auto &next) { return next.session != initial->session; });
+    const auto imported = request(app, ern::ImportPreset{"SharedBuild", shared}, initial);
+    const auto *saved = std::get_if<ern::SavedPresetResult>(&outcome(imported));
+    test::require(saved && saved->name == "SharedBuild" && saved->count == 1 &&
+                      imported->presets->size() == 1 &&
+                      imported->presets->front().name == "SharedBuild" &&
+                      imported->presets->front().contents == expected_normalized &&
+                      fixture.writes == 0 && fixture.journal_size() == 0,
+                  "Importing a preset failed, lost normalization, or touched game memory");
+
+    const auto duplicate = request(app, ern::ImportPreset{"sharedbuild", replacement}, initial);
+    test::require(std::get<ern::PresetStoreError>(outcome(duplicate)) ==
+                          ern::PresetStoreError::AlreadyExists &&
+                      duplicate->presets->front().contents == expected_normalized,
+                  "Implicit import overwrote a Windows case alias");
+
+    const auto replaced = request(
+        app, ern::ImportPreset{"SharedBuild", replacement, ern::PresetSaveMode::Replace}, initial);
+    const auto *replaced_result = std::get_if<ern::SavedPresetResult>(&outcome(replaced));
+    test::require(replaced_result && replaced_result->name == "SharedBuild" &&
+                      replaced->presets->front().contents == replacement,
+                  "Explicit import replacement did not publish updated contents");
+
+    const auto deleted = request(app, ern::DeletePreset{"SharedBuild"}, initial);
+    test::require(std::holds_alternative<ern::DeletedPresetResult>(outcome(deleted)) &&
+                      deleted->presets->empty(),
+                  "Could not clean up imported preset");
+}
 } // namespace
 
 int main() {
@@ -577,5 +635,6 @@ int main() {
             display_assets_follow_accepted_rules();
             boundary_failures();
             stopped_after_startup();
+            import_preset_workflows();
         });
 }

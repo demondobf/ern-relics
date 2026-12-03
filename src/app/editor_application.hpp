@@ -39,6 +39,7 @@ class EditorApplication {
     EditorOutcome handle(const UndoEdit &);
     EditorOutcome handle(const ReloadPresets &);
     EditorOutcome handle(const SavePreset &);
+    EditorOutcome handle(const ImportPreset &);
     EditorOutcome handle(const DeletePreset &);
     EditorOutcome handle(const LoadPreset &);
     const EquippedRelics *equipped() const;

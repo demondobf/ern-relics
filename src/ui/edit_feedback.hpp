@@ -72,7 +72,7 @@ inline std::string preset_store_message(PresetStoreError error) {
 inline std::string preset_code_message(PresetCodeError error) {
     switch (error) {
     case PresetCodeError::Empty:
-        return "Paste a preset code (ERN1-...) or preset JSON to preview its slots.";
+        return "Slot previews appear here before you save or load.";
     case PresetCodeError::UnsupportedVersion:
         return "This preset code uses a format version this version of ERN Relics does not support.";
     case PresetCodeError::InvalidFormat:

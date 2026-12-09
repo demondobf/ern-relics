@@ -239,8 +239,8 @@ void import_preset_dialog(const EditorView &rt, std::optional<EditorAction> &act
             ImGui::SetKeyboardFocusHere();
             dialog.focus_code = false;
         }
-        if (ImGui::InputTextWithHint("##import-code", "Paste preset code (ERN1-...) or JSON",
-                                     dialog.code, sizeof(dialog.code)))
+        if (ImGui::InputTextWithHint("##import-code", "ERN1-... or preset JSON", dialog.code,
+                                     sizeof(dialog.code)))
             dialog.paste_error.clear();
         ImGui::SameLine();
         if (button("Paste", {paste_width, 0})) {
